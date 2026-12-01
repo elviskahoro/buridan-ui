@@ -10,16 +10,15 @@ import pytest
 
 from app.registry.components import COMPONENT_REGISTRY
 from cli.main import (
-    _inject_via_ast,
-    _merge_theme_css,
     add_components_to_project,
+    cmd_apply,
     decode_seed,
     generate_theme_css,
+    patch_rxconfig,
     resolve_dependencies,
 )
 from cli.scrollbar_css import SCROLLBAR_CSS
 from cli.shimmer_css import SHIMMER_CSS
-from cli.tailwind_config import TAILWIND_CONFIG_SNIPPET
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,16 +51,26 @@ def test_generate_theme_css_presets() -> None:
         generate_theme_css(preset)
 
 
-@pytest.mark.benchmark
-def test_merge_theme_css_reapply(benchmark: BenchmarkFixture) -> None:
-    # A globals.css that already holds a theme and the `buridan init` utilities,
-    # as `buridan apply` sees it when switching presets.
+def test_apply_preset_over_existing_theme(
+    benchmark: BenchmarkFixture,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A project after `buridan init` and a first `buridan apply`, switching to
+    # another preset: the existing theme block is replaced in place.
+    (tmp_path / "rxconfig.py").write_text(RXCONFIG)
+    (tmp_path / "assets").mkdir()
+    css_path = tmp_path / "assets" / "globals.css"
     current = f"{generate_theme_css('b0')}\n\n{SHIMMER_CSS}\n{SCROLLBAR_CSS}"
-    theme_css = generate_theme_css("yIhaS4nqy")
+    monkeypatch.chdir(tmp_path)
 
-    merged = benchmark(_merge_theme_css, current, theme_css)
+    def run() -> None:
+        css_path.write_text(current)
+        cmd_apply("yIhaS4nqy")
 
-    assert merged.count(":root {") == 1
+    benchmark(run)
+
+    assert css_path.read_text().count(":root {") == 1
 
 
 def test_resolve_dependencies_all_components(benchmark: BenchmarkFixture) -> None:
@@ -72,12 +81,16 @@ def test_resolve_dependencies_all_components(benchmark: BenchmarkFixture) -> Non
     assert files
 
 
-def test_patch_rxconfig_ast(benchmark: BenchmarkFixture) -> None:
-    snippet = TAILWIND_CONFIG_SNIPPET.strip().rstrip(",")
+def test_patch_rxconfig(benchmark: BenchmarkFixture, tmp_path: Path) -> None:
+    config_path = tmp_path / "rxconfig.py"
 
-    patched = benchmark(_inject_via_ast, RXCONFIG, snippet)
+    def run() -> None:
+        config_path.write_text(RXCONFIG)
+        patch_rxconfig(config_path)
 
-    assert patched is not None
+    benchmark(run)
+
+    assert "TailwindConfig" in config_path.read_text()
 
 
 def test_add_components_to_project(

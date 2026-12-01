@@ -20,6 +20,7 @@ from app.www.library.examples.menu_submenu import menu_submenu
 from app.www.library.examples.select_groups import select_groups
 from app.www.library.examples.tabs_basic import tabs_basic
 from components.ui.button import button
+from tests.render_helpers import render_dict
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,7 +42,7 @@ EXAMPLES: dict[str, Callable[[], rx.Component]] = {
 @pytest.mark.benchmark
 @pytest.mark.parametrize("name", list(EXAMPLES))
 def test_build_and_render_example(name: str) -> None:
-    rendered = EXAMPLES[name]().render()
+    rendered = render_dict(EXAMPLES[name]())
     assert rendered
 
 
