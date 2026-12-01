@@ -11,6 +11,7 @@ Composable, themeable components designed for Reflex. Extend, override, and ship
 ## Install
 
 [![PyPI](https://img.shields.io/pypi/v/gtm-ui-buridan)](https://pypi.org/project/gtm-ui-buridan/)
+<!-- markdown-link-check-disable-next-line -->
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/elviskahoro/buridan-ui?utm_source=badge)
 
 Install from PyPI as [`gtm-ui-buridan`](https://pypi.org/project/gtm-ui-buridan/); the CLI command is `buridan`.

@@ -80,6 +80,7 @@ uv run pytest tests/benchmarks --codspeed
 The `CodSpeed` GitHub Actions workflow (`.github/workflows/codspeed.yml`) runs
 them in CodSpeed's CPU simulation mode on every pull request and on `main`, and
 posts a performance report on the pull request. Results are at
+<!-- markdown-link-check-disable-next-line -->
 <https://app.codspeed.io/elviskahoro/buridan-ui>.
 
 ## Adding Components
