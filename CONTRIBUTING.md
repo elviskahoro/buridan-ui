@@ -65,6 +65,24 @@ These pipelines are manual only (no PR/push trigger) and are not required status
 
 The default pyright run is whole-repo in strict mode and can take minutes; narrow it with `--init paths` when iterating. Past repo probes have seen `app/www/style.py` hang pyright outright at the pinned version, so a whole-repo run may never complete.
 
+## Benchmarks
+
+Performance benchmarks live in `tests/benchmarks/` and use
+[pytest-codspeed](https://codspeed.io/docs/reference/pytest-codspeed). They
+cover the `buridan` CLI (theme presets, component dependency resolution,
+`rxconfig.py` patching), building and rendering components, and parsing the
+markdown docs. Run them with:
+
+```sh
+uv run pytest tests/benchmarks --codspeed
+```
+
+The `CodSpeed` GitHub Actions workflow (`.github/workflows/codspeed.yml`) runs
+them in CodSpeed's CPU simulation mode on every pull request and on `main`, and
+posts a performance report on the pull request. Results are at
+<!-- markdown-link-check-disable-next-line -->
+<https://app.codspeed.io/elviskahoro/buridan-ui>.
+
 ## Adding Components
 
 - New components should be added to `app/base_ui/components/base/`.
