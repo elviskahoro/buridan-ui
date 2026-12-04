@@ -1,4 +1,28 @@
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->
 
+# Run everything in an RWX sandbox, never locally
+
+Do not run tests, builds, linters, type checks, or dev servers on the local
+machine. Use RWX. Load the `rwx` skill (`.agents/skills/rwx/SKILL.md`, also
+at `.claude/skills/rwx`) for full detail.
+
+- **Auth:** the `rwx` CLI reads only `RWX_ACCESS_TOKEN`. Tokens are injected as
+  `RWX_ACCESS_TOKEN_<OWNER>`; this repo's owner is `elviskahoro`, so pass
+  `--access-token "$RWX_ACCESS_TOKEN_ELVISKAHORO"`. A bare `403 Forbidden`
+  means no token was supplied. Never print the token.
+- **Ad-hoc commands:** `rwx sandbox exec --access-token "$RWX_ACCESS_TOKEN_ELVISKAHORO" -- <cmd>`.
+  Config is `.rwx/sandbox.yml` (Python + uv, dev deps synced). Local changes
+  sync up before and down after each exec; the sandbox persists per branch and
+  worktree, so later calls are fast. Manage it with `rwx sandbox list|stop|reset`.
+- **CI pipelines:** `rwx run .rwx/<file>.yml --wait` (for example `tests.yml`,
+  `pyright.yml`, `pyrefly.yml`). No commit or push needed; the working tree is
+  patched in. Read failures with `rwx logs <task-id>` / `rwx results <run-id>`.
+- **Keep the skill current:** `rwx skill status`, then `rwx skill update`.
+  Do not use `--force` blindly: it overwrites the repo-specific notes at the
+  bottom of the skill. Re-append them if you do.
 
 # Pull requests always target this fork
 

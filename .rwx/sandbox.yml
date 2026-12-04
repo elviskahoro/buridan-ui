@@ -1,0 +1,49 @@
+# Persistent sandbox for coding agents. Not a CI check: no github trigger.
+#   rwx sandbox exec -- <command>
+# Local changes sync up before and down after each exec.
+on:
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+# Only main-unlocked runs write the tool cache; sandboxes restore it read-only.
+tool-cache:
+  vault: buridan-ui
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      preserve-git-dir: true
+      repository: https://github.com/elviskahoro/buridan-ui.git
+      ref: ${{ init.commit-sha }}
+
+  # Same checksum-pinned uv installer as the other .rwx files.
+  - key: uv-install
+    run: |
+      set -euo pipefail
+      script="$(mktemp)"
+      trap 'rm -f "${script}"' EXIT
+      curl -LsSf https://astral.sh/uv/0.11.29/install.sh -o "${script}"
+      echo "504a79fd2ed0dcd47e7f04f0792cfd0871f62e24a7fe40fa8ae0f563a369f2bd  ${script}" | sha256sum -c -
+      sh "${script}"
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  - key: deps
+    tool-cache: sandbox-deps
+    use: [uv-install, code]
+    filter:
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+    run: |
+      uv sync --frozen --no-install-project --group dev
+      echo "$PWD/.venv/bin" >> "$RWX_ENV/PATH"
+
+  - key: sandbox
+    use: [code, deps]
+    run: rwx-sandbox
