@@ -1,9 +1,11 @@
+# AGENTS.md
+
 <!-- entire-agent:begin -->
 Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
 @.entire/agent-guide.md
 <!-- entire-agent:end -->
 
-# Run everything in an RWX sandbox, never locally
+## Run everything in an RWX sandbox, never locally
 
 Do not run tests, builds, linters, type checks, or dev servers on the local
 machine. Use RWX. Load the `rwx` skill (`.agents/skills/rwx/SKILL.md`, also
@@ -24,7 +26,7 @@ at `.claude/skills/rwx`) for full detail.
   Do not use `--force` blindly: it overwrites the repo-specific notes at the
   bottom of the skill. Re-append them if you do.
 
-# Pull requests always target this fork
+## Pull requests always target this fork
 
 This repository is a fork of `LineIndent/ui`. All PRs go to **this repo**
 (`elviskahoro/buridan-ui`), base branch `main` — never to upstream
