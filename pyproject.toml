@@ -48,6 +48,7 @@ dev = [
   # Pre-staged for httpx → httpx2 migration (see #198). Not yet imported;
   # blocked on upstream (reflex) migrating first. Intentional dependency.
   "httpx2>=2.13.1",
+  "pytest-codspeed>=5.0.4",
 ]
 
 [tool.uv]
