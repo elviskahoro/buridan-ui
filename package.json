@@ -1,0 +1,13 @@
+{
+  "name": "buridan-ui-tooling",
+  "private": true,
+  "type": "module",
+  "description": "Only exists to resolve @antithesishq/bombadil types for bombadil/*.ts. Not part of the Python app.",
+  "devDependencies": {
+    "@antithesishq/bombadil": "^0.8.0"
+  },
+  "scripts": {
+    "bombadil": "ci/run.sh bombadil healthy",
+    "bombadil:bug": "ci/run.sh bombadil"
+  }
+}

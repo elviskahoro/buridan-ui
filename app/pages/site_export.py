@@ -1,6 +1,7 @@
 import reflex as rx
 
 from app.pages.blocks import blocks_page
+from app.pages.bombadil import page as bombadil_page
 from app.pages.charts import chart_page
 from app.pages.components import components_page
 from app.pages.landing import landing_page
@@ -91,5 +92,12 @@ def export_site(app: rx.App) -> None:
                 social_card=card_path,
             ),
         )
+
+    app.add_page(  # pyright: ignore[reportUnknownMemberType]  # rx.App.add_page is partially unknown under the trunk gate
+        component=bombadil_page(),
+        route="/bombadil",
+        title="Bombadil fixtures",
+        description="Fixtures for Bombadil property-based browser testing.",
+    )
 
     app.add_page(component=not_found_page(), route="/404", title="buridan/ui")  # pyright: ignore[reportUnknownMemberType]  # rx.App.add_page is partially unknown under the trunk gate

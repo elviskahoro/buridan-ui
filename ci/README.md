@@ -8,6 +8,7 @@ Needs Docker, `dagger` CLI **0.21.8**, and `uv`.
     ci/run.sh test        # pytest (node included in the container); results exported to ci-out/
     ci/run.sh validate    # generated docs/assets checks
     ci/run.sh pyright [paths]   # also pyrefly [paths]
+    ci/run.sh bombadil <healthy|counter|notifications|form|leak>   # fixtures page; traces in ci-out/bombadil-output
     ci/run.sh all         # test + validate
 
 Debug: `dagger run` prints the TUI/logs; set `CI_OUT_DIR` to change the export dir.
