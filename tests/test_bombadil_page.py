@@ -1,5 +1,8 @@
 """Tests for the Bombadil fixtures page."""
 
+# pyright: reportUnknownMemberType=false, reportUnknownArgumentType=false
+# Reason: Reflex Component.render() is partially unknown in the stubs.
+
 from __future__ import annotations
 
 import reflex as rx

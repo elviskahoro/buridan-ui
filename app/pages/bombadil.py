@@ -7,6 +7,9 @@ state. Visit ``/bombadil?bug=counter`` (or ``notifications`` / ``form`` /
 ``leak``) to switch on a deliberate defect and confirm Bombadil finds it.
 """
 
+# pyright: reportUnknownMemberType=false
+# Reason: Reflex element stubs are partially unknown (same as rxconfig.py).
+
 from __future__ import annotations
 
 import reflex as rx

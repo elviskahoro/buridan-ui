@@ -47,6 +47,18 @@ CHROME_LIBS = [
     "libnspr4", "libnss3", "libpango-1.0-0", "libx11-6", "libxcb1", "libxcomposite1",
     "libxdamage1", "libxext6", "libxfixes3", "libxkbcommon0", "libxrandr2", "unzip",
 ]  # fmt: skip
+CHROME_ZIP = "/tmp/chrome.zip"
+BUN_SCRIPT = "/tmp/bun-install.sh"
+INSTALL_TOOLS = " && ".join(
+    [
+        f"echo '{CHROME_SHA}  {CHROME_ZIP}' | sha256sum -c -",
+        f"echo '{BOMBADIL_SHA}  /usr/local/bin/bombadil' | sha256sum -c -",
+        f"echo '{BUN_INSTALL_SHA}  {BUN_SCRIPT}' | sha256sum -c -",
+        f"unzip -q {CHROME_ZIP} -d /opt/chrome",
+        "ln -sf /opt/chrome/chrome-linux64/chrome /usr/local/bin/google-chrome",
+        f"bash {BUN_SCRIPT} {BUN_VERSION}",
+    ],
+)
 BOMBADIL_MODES = ["healthy", "counter", "notifications", "form", "leak"]
 LOCK_FILES = ["pyproject.toml", "uv.lock", ".python-version"]
 
@@ -137,36 +149,32 @@ async def bombadil(mode: str) -> int:
     out = Path(os.environ.get("CI_OUT_DIR", REPO / "ci-out"))
     await asyncio.to_thread(out.mkdir, parents=True, exist_ok=True)
     chrome = dag.http(
-        f"https://storage.googleapis.com/chrome-for-testing-public/{CHROME_VERSION}/linux64/chrome-linux64.zip"
+        f"https://storage.googleapis.com/chrome-for-testing-public/{CHROME_VERSION}/linux64/chrome-linux64.zip",
     )
     tool = dag.http(
-        f"https://github.com/antithesishq/bombadil/releases/download/{BOMBADIL_VERSION}/bombadil-x86_64-linux"
+        f"https://github.com/antithesishq/bombadil/releases/download/{BOMBADIL_VERSION}/bombadil-x86_64-linux",
     )
     bun_script = dag.http("https://bun.sh/install")
     ctr = (
         base()
-        .with_exec(["apt-get", "install", "-y", "--no-install-recommends", *CHROME_LIBS])
-        .with_file("/tmp/chrome.zip", chrome)
-        .with_file("/usr/local/bin/bombadil", tool, permissions=0o755)
-        .with_file("/tmp/bun-install.sh", bun_script)
         .with_exec(
-            [
-                "sh", "-c",
-                f"echo '{CHROME_SHA}  /tmp/chrome.zip' | sha256sum -c - && "
-                f"echo '{BOMBADIL_SHA}  /usr/local/bin/bombadil' | sha256sum -c - && "
-                f"echo '{BUN_INSTALL_SHA}  /tmp/bun-install.sh' | sha256sum -c - && "
-                "unzip -q /tmp/chrome.zip -d /opt/chrome && "
-                "ln -sf /opt/chrome/chrome-linux64/chrome /usr/local/bin/google-chrome && "
-                f"bash /tmp/bun-install.sh {BUN_VERSION}",
-            ]
-        )  # fmt: skip
-        .with_env_variable("PATH", "/root/.bun/bin:" + await base().env_variable("PATH"))
+            ["apt-get", "install", "-y", "--no-install-recommends", *CHROME_LIBS],
+        )
+        .with_file(CHROME_ZIP, chrome)
+        .with_file("/usr/local/bin/bombadil", tool, permissions=0o755)
+        .with_file(BUN_SCRIPT, bun_script)
+        .with_exec(["sh", "-c", INSTALL_TOOLS])
+        .with_env_variable(
+            "PATH",
+            "/root/.bun/bin:" + await base().env_variable("PATH"),
+        )
         .with_env_variable("TIME_LIMIT", os.environ.get("TIME_LIMIT", "2m"))
         .with_env_variable("SHRINK", "0" if mode == "healthy" else "1")
         .with_exec(["mkdir", "-p", "/srv"])
     )
     ctr = with_source(ctr).with_exec(
-        ["python", "ci/bombadil_job.py", mode], expect=dagger.ReturnType.ANY
+        ["python", "ci/bombadil_job.py", mode],
+        expect=dagger.ReturnType.ANY,
     )
     code = await _run(ctr, f"bombadil-{mode}")
     await ctr.directory(f"{APP}/bombadil-output").export(str(out / "bombadil-output"))

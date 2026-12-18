@@ -5,6 +5,8 @@ Env: TIME_LIMIT (default 2m), ATTEMPTS (bug modes, default 3), SHRINK=1,
 SHRINK_TIMEOUT (default 5m), OUT (default bombadil-output).
 """
 
+# Reason: runs inside the CI container; commands are fixed, not untrusted input.
+
 from __future__ import annotations
 
 import os
@@ -32,7 +34,9 @@ def export_frontend() -> None:
     env = {**os.environ, "REFLEX_ENV": "prod"}
     subprocess.run(["uv", "run", "reflex", "init"], check=True, env=env)
     subprocess.run(
-        ["uv", "run", "reflex", "export", "--frontend-only"], check=True, env=env
+        ["uv", "run", "reflex", "export", "--frontend-only"],
+        check=True,
+        env=env,
     )
     subprocess.run(["unzip", "-qo", "frontend.zip", "-d", str(SRV)], check=True)
     Path("frontend.zip").unlink()
@@ -46,24 +50,33 @@ def export_frontend() -> None:
 def serve() -> None:
     """Start the Reflex backend and Caddy, wait until /bombadil/ answers."""
     env = {**os.environ, "PORT": "3000", "REFLEX_ENV": "prod"}
-    subprocess.Popen(  # noqa: S603
-        [".venv/bin/reflex", "run", "--env", "prod", "--backend-only", "--backend-port", "8000"],
+    subprocess.Popen(
+        [
+            ".venv/bin/reflex",
+            "run",
+            "--env",
+            "prod",
+            "--backend-only",
+            "--backend-port",
+            "8000",
+        ],
         env=env,
-        stdout=open("reflex.log", "w"),
+        stdout=Path("reflex.log").open("w"),  # noqa: SIM115
         stderr=subprocess.STDOUT,
     )
-    subprocess.Popen(  # noqa: S603
+    subprocess.Popen(
         ["caddy", "run", "--config", "Caddyfile", "--adapter", "caddyfile"],
         env=env,
-        stdout=open("caddy.log", "w"),
+        stdout=Path("caddy.log").open("w"),  # noqa: SIM115
         stderr=subprocess.STDOUT,
     )
     for _ in range(120):
         try:
-            urllib.request.urlopen(f"{ORIGIN}/bombadil/", timeout=2)  # noqa: S310
-            return
+            urllib.request.urlopen(f"{ORIGIN}/bombadil/", timeout=2)
         except OSError:
             time.sleep(2)
+        else:
+            return
     for log in ("reflex.log", "caddy.log"):
         print(Path(log).read_text(), file=sys.stderr)
     sys.exit("site did not come up")
@@ -73,7 +86,7 @@ def bombadil(*args: str, timeout: str | None = None) -> int:
     cmd = ["bombadil", "browser", *args]
     if timeout:
         cmd = ["timeout", "-k", "15s", timeout, *cmd]
-    return subprocess.run(cmd, check=False).returncode  # noqa: S603
+    return subprocess.run(cmd, check=False).returncode
 
 
 def run_healthy(out: Path, limit: str) -> int:
@@ -95,9 +108,15 @@ def run_bug(mode: str, out: Path, limit: str) -> int:
         )  # fmt: skip
         if rc != 0:
             break
-        print(f"attempt {i}/{attempts}: injected '{mode}' bug not caught", file=sys.stderr)
+        print(
+            f"attempt {i}/{attempts}: injected '{mode}' bug not caught",
+            file=sys.stderr,
+        )
     if rc == 0:
-        print(f"Bombadil missed the injected '{mode}' bug in {attempts} attempts", file=sys.stderr)
+        print(
+            f"Bombadil missed the injected '{mode}' bug in {attempts} attempts",
+            file=sys.stderr,
+        )
         return 1
     print(f"caught injected '{mode}' bug (exit {rc})")
     if os.environ.get("SHRINK") == "1":
@@ -113,7 +132,10 @@ def shrink(mode: str, out: Path, url: str) -> None:
         "--output-path-overwrite", "--exit-on-violation", url, SPEC, timeout=cap,
     )  # fmt: skip
     if replay == 0:
-        print(f"warning: '{mode}' violation did not replay; shrink may stall", file=sys.stderr)
+        print(
+            f"warning: '{mode}' violation did not replay; shrink may stall",
+            file=sys.stderr,
+        )
     bombadil(
         "shrink", *FLAGS, "--trace", f"{out}/{mode}", f"--output-path={out}/{mode}-shrunk",
         "--output-path-overwrite", url, SPEC, timeout=cap,
