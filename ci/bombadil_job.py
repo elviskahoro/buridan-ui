@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -29,16 +30,40 @@ API_PATCH = (
 FLAGS = ["--headless", "--no-sandbox"]
 
 
+def _resolve(cmd: list[str]) -> list[str]:
+    """Resolve the executable to an absolute path (fixed commands, no user input)."""
+    exe = shutil.which(cmd[0])
+    if exe is None:
+        sys.exit(f"{cmd[0]}: not found")
+    return [exe, *cmd[1:]]
+
+
+def run(cmd: list[str], **kw: object) -> int:
+    """Run a fixed command inside the CI container and return its exit code."""
+    return subprocess.run(_resolve(cmd), check=False, **kw).returncode  # type: ignore[arg-type]  # noqa: S603  # nosec B603
+
+
+def spawn(cmd: list[str], log: str, env: dict[str, str]) -> None:
+    """Start a background process logging to ``log``."""
+    out = Path(log).open("w")  # noqa: SIM115
+    subprocess.Popen(  # noqa: S603  # nosec B603
+        _resolve(cmd),
+        env=env,
+        stdout=out,
+        stderr=subprocess.STDOUT,
+    )
+
+
 def export_frontend() -> None:
     """Export the static frontend into /srv and point its API URL at the page origin."""
     env = {**os.environ, "REFLEX_ENV": "prod"}
-    subprocess.run(["uv", "run", "reflex", "init"], check=True, env=env)
-    subprocess.run(
+    for cmd in (
+        ["uv", "run", "reflex", "init"],
         ["uv", "run", "reflex", "export", "--frontend-only"],
-        check=True,
-        env=env,
-    )
-    subprocess.run(["unzip", "-qo", "frontend.zip", "-d", str(SRV)], check=True)
+        ["unzip", "-qo", "frontend.zip", "-d", str(SRV)],
+    ):
+        if run(cmd, env=env) != 0:
+            sys.exit(f"failed: {' '.join(cmd)}")
     Path("frontend.zip").unlink()
     for f in (SRV / "assets").rglob("*"):
         if f.is_file() and "localhost:8000" in f.read_text(errors="ignore"):
@@ -50,29 +75,22 @@ def export_frontend() -> None:
 def serve() -> None:
     """Start the Reflex backend and Caddy, wait until /bombadil/ answers."""
     env = {**os.environ, "PORT": "3000", "REFLEX_ENV": "prod"}
-    subprocess.Popen(
+    spawn(
         [
-            ".venv/bin/reflex",
-            "run",
-            "--env",
-            "prod",
-            "--backend-only",
-            "--backend-port",
-            "8000",
+            ".venv/bin/reflex", "run", "--env", "prod",
+            "--backend-only", "--backend-port", "8000",
         ],
-        env=env,
-        stdout=Path("reflex.log").open("w"),  # noqa: SIM115
-        stderr=subprocess.STDOUT,
-    )
-    subprocess.Popen(
+        "reflex.log",
+        env,
+    )  # fmt: skip
+    spawn(
         ["caddy", "run", "--config", "Caddyfile", "--adapter", "caddyfile"],
-        env=env,
-        stdout=Path("caddy.log").open("w"),  # noqa: SIM115
-        stderr=subprocess.STDOUT,
+        "caddy.log",
+        env,
     )
     for _ in range(120):
         try:
-            urllib.request.urlopen(f"{ORIGIN}/bombadil/", timeout=2)
+            urllib.request.urlopen(f"{ORIGIN}/bombadil/", timeout=2)  # noqa: S310  # nosec B310
         except OSError:
             time.sleep(2)
         else:
@@ -86,7 +104,7 @@ def bombadil(*args: str, timeout: str | None = None) -> int:
     cmd = ["bombadil", "browser", *args]
     if timeout:
         cmd = ["timeout", "-k", "15s", timeout, *cmd]
-    return subprocess.run(cmd, check=False).returncode
+    return run(cmd)
 
 
 def run_healthy(out: Path, limit: str) -> int:

@@ -47,8 +47,8 @@ CHROME_LIBS = [
     "libnspr4", "libnss3", "libpango-1.0-0", "libx11-6", "libxcb1", "libxcomposite1",
     "libxdamage1", "libxext6", "libxfixes3", "libxkbcommon0", "libxrandr2", "unzip",
 ]  # fmt: skip
-CHROME_ZIP = "/tmp/chrome.zip"
-BUN_SCRIPT = "/tmp/bun-install.sh"
+CHROME_ZIP = "/opt/chrome.zip"
+BUN_SCRIPT = "/opt/bun-install.sh"
 INSTALL_TOOLS = " && ".join(
     [
         f"echo '{CHROME_SHA}  {CHROME_ZIP}' | sha256sum -c -",
