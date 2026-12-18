@@ -1,6 +1,6 @@
 """Dagger SDK program for buridan-ui CI. Plain program, no Dagger module.
 
-Usage: dagger run python ci/main.py <test|validate|pyright|pyrefly|all> [args]
+Usage: dagger run python ci/main.py <test|validate|pyright|pyrefly|bombadil|all> [args]
 """
 
 from __future__ import annotations
@@ -35,6 +35,31 @@ EXCLUDE = [
     "ci/.venv",
     "**/.pytest_cache",
 ]
+BUN_VERSION = "bun-v1.4.3"
+BUN_INSTALL_SHA = "04882bf41679d49d9af108657a1e5515bf04fdf2940d12c0d0b1e5d79dc53be8"
+CHROME_VERSION = "158.0.8127.107"
+CHROME_SHA = "6cd5523dce2a8fe69e1578f36602afcee2ddda3d89ca8030abe25d60929353f7"
+BOMBADIL_VERSION = "v0.8.0"
+BOMBADIL_SHA = "d9d1d2832cb23c874744a4f20526d2064ce8571c31f8ecd01ddf8e1c44da4814"
+CHROME_LIBS = [
+    "ca-certificates", "caddy", "curl", "fonts-liberation", "libasound2", "libatk-bridge2.0-0",
+    "libatk1.0-0", "libcairo2", "libcups2", "libdbus-1-3", "libdrm2", "libgbm1", "libglib2.0-0",
+    "libnspr4", "libnss3", "libpango-1.0-0", "libx11-6", "libxcb1", "libxcomposite1",
+    "libxdamage1", "libxext6", "libxfixes3", "libxkbcommon0", "libxrandr2", "unzip",
+]  # fmt: skip
+CHROME_ZIP = "/opt/chrome.zip"
+BUN_SCRIPT = "/opt/bun-install.sh"
+INSTALL_TOOLS = " && ".join(
+    [
+        f"echo '{CHROME_SHA}  {CHROME_ZIP}' | sha256sum -c -",
+        f"echo '{BOMBADIL_SHA}  /usr/local/bin/bombadil' | sha256sum -c -",
+        f"echo '{BUN_INSTALL_SHA}  {BUN_SCRIPT}' | sha256sum -c -",
+        f"unzip -q {CHROME_ZIP} -d /opt/chrome",
+        "ln -sf /opt/chrome/chrome-linux64/chrome /usr/local/bin/google-chrome",
+        f"bash {BUN_SCRIPT} {BUN_VERSION}",
+    ],
+)
+BOMBADIL_MODES = ["healthy", "counter", "notifications", "form", "leak"]
 LOCK_FILES = ["pyproject.toml", "uv.lock", ".python-version"]
 
 
@@ -119,6 +144,43 @@ async def checker(name: str, pkg: str, version: str, args: list[str]) -> int:
     return await _run(ctr.with_exec(args, expect=dagger.ReturnType.ANY), name)
 
 
+async def bombadil(mode: str) -> int:
+    """Export the site, serve it, and run Bombadil in one container (see bombadil_job.py)."""
+    out = Path(os.environ.get("CI_OUT_DIR", REPO / "ci-out"))
+    await asyncio.to_thread(out.mkdir, parents=True, exist_ok=True)
+    chrome = dag.http(
+        f"https://storage.googleapis.com/chrome-for-testing-public/{CHROME_VERSION}/linux64/chrome-linux64.zip",
+    )
+    tool = dag.http(
+        f"https://github.com/antithesishq/bombadil/releases/download/{BOMBADIL_VERSION}/bombadil-x86_64-linux",
+    )
+    bun_script = dag.http("https://bun.sh/install")
+    ctr = (
+        base()
+        .with_exec(
+            ["apt-get", "install", "-y", "--no-install-recommends", *CHROME_LIBS],
+        )
+        .with_file(CHROME_ZIP, chrome)
+        .with_file("/usr/local/bin/bombadil", tool, permissions=0o755)
+        .with_file(BUN_SCRIPT, bun_script)
+        .with_exec(["sh", "-c", INSTALL_TOOLS])
+        .with_env_variable(
+            "PATH",
+            "/root/.bun/bin:" + await base().env_variable("PATH"),
+        )
+        .with_env_variable("TIME_LIMIT", os.environ.get("TIME_LIMIT", "2m"))
+        .with_env_variable("SHRINK", "0" if mode == "healthy" else "1")
+        .with_exec(["mkdir", "-p", "/srv"])
+    )
+    ctr = with_source(ctr).with_exec(
+        ["python", "ci/bombadil_job.py", mode],
+        expect=dagger.ReturnType.ANY,
+    )
+    code = await _run(ctr, f"bombadil-{mode}")
+    await ctr.directory(f"{APP}/bombadil-output").export(str(out / "bombadil-output"))
+    return code
+
+
 async def main() -> int:
     p = argparse.ArgumentParser(prog="ci")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -129,6 +191,8 @@ async def main() -> int:
     for n in ("pyright", "pyrefly"):
         s = sub.add_parser(n)
         s.add_argument("paths", nargs="*")
+    b = sub.add_parser("bombadil")
+    b.add_argument("mode", choices=BOMBADIL_MODES)
     sub.add_parser("all")
     a = p.parse_args()
 
@@ -158,6 +222,8 @@ async def main() -> int:
                 PYREFLY_VERSION,
                 ["pyrefly", "check", *a.paths],
             )
+        if a.cmd == "bombadil":
+            return await bombadil(a.mode)
         results = [await test([], "original.xml"), await validate()]
         return int(any(results))
 

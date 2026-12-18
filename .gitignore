@@ -29,3 +29,7 @@ tests/toc_scrollspy_repro/node_modules/
 tests/autocomplete_repro/node_modules/
 ci-out/
 ci/.venv/
+
+# Bombadil traces
+bombadil-output/
+node_modules/
